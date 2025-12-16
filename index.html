@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Design Architect's Handbook</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom Font */
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FAFAF9; /* Warm neutral Stone-50 */
+            color: #1C1917; /* Stone-900 */
+        }
+
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* Chart Container Utilities */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        
+        @media (max-width: 640px) {
+            .chart-container {
+                height: 250px;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F5F4; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6D3D1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #A8A29E; 
+        }
+
+        /* Interactive Element Styles */
+        .interactive-card {
+            transition: all 0.3s ease;
+        }
+        .interactive-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .nav-item.active {
+            background-color: #E7E5E4; /* Stone-200 */
+            border-left: 4px solid #EA580C; /* Orange-600 */
+            font-weight: 600;
+        }
+
+        /* CAP Theorem Circles */
+        .cap-circle {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            opacity: 0.8;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            mix-blend-mode: multiply;
+        }
+        .cap-circle:hover {
+            opacity: 1;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals (Stone/Orange) -->
+    <!-- Application Structure Plan: Dashboard layout with a fixed/collapsible sidebar for navigation categories (Hardware, Networking, Architecture, Data, Advanced). Main content area dynamically updates using JS. This structure supports non-linear exploration, allowing users to jump between concepts like CAP theorem and Load Balancing easily. -->
+    <!-- Visualization & Content Choices: 
+         1. Hardware Speeds: Bar Chart (Chart.js) to show the massive difference between HDD, SSD, and RAM speeds. Goal: Inform/Compare.
+         2. Availability Calculator: Interactive Input/Text update. Goal: Inform/Change. Allows users to grasp "The Nines".
+         3. CAP Theorem: Interactive CSS Circles. Clicking intersections updates text. Goal: Relationships.
+         4. Load Balancing: Interactive List selection updates a visual description. Goal: Organize.
+         5. Protocols: Comparison Cards (TCP vs UDP). Goal: Compare.
+         6. Caching Layers: Visual Funnel/Steps using HTML/CSS. Goal: Inform.
+         Confirmation: NO SVG or Mermaid used. Canvas used for charts. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-stone-200 flex flex-col hidden md:flex z-20">
+        <div class="p-6 border-b border-stone-100">
+            <h1 class="text-2xl font-bold text-orange-600 font-heading tracking-tight">SystemArchitect</h1>
+            <p class="text-xs text-stone-500 mt-1">Crash Course Handbook</p>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4" id="desktop-nav">
+            <!-- Nav Items injected by JS -->
+        </nav>
+        <div class="p-4 border-t border-stone-100 text-xs text-stone-400 text-center">
+            &copy; 2025 Interactive Notes
+        </div>
+    </aside>
+
+    <!-- Mobile Header -->
+    <div class="md:hidden fixed w-full bg-white border-b border-stone-200 z-50 flex justify-between items-center p-4">
+        <h1 class="text-xl font-bold text-orange-600 font-heading">SystemArchitect</h1>
+        <button id="mobile-menu-btn" class="text-stone-600 focus:outline-none">
+            <div class="text-2xl font-bold">☰</div>
+        </button>
+    </div>
+
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-menu" class="fixed inset-0 bg-stone-900 bg-opacity-50 z-40 hidden md:hidden">
+        <div class="bg-white w-64 h-full shadow-lg transform transition-transform duration-300 -translate-x-full" id="mobile-menu-content">
+            <div class="p-6 border-b border-stone-100 flex justify-between items-center">
+                <h2 class="text-lg font-bold text-orange-600">Menu</h2>
+                <button id="close-mobile-menu" class="text-stone-500 text-xl">&times;</button>
+            </div>
+            <nav class="p-4" id="mobile-nav">
+                <!-- Nav Items injected by JS -->
+            </nav>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-stone-50 p-4 md:p-8 pt-20 md:pt-8 scroll-smooth" id="main-content">
+        <!-- Dynamic Content Injected Here -->
+    </main>
+
+    <script>
+        // --- Data & Content ---
+        const appData = {
+            modules: [
+                {
+                    id: 'welcome',
+                    title: 'Start Here',
+                    icon: '🚀',
+                    content: `
+                        <div class="max-w-4xl mx-auto space-y-8 animate-fade-in">
+                            <div class="text-center space-y-4">
+                                <h2 class="text-4xl md:text-5xl font-bold font-heading text-stone-800">System Design Mastery</h2>
+                                <p class="text-xl text-stone-600 max-w-2xl mx-auto">
+                                    Welcome to the interactive architect's handbook. This tool breaks down complex distributed system concepts into explorable modules.
+                                </p>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
+                                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 hover:shadow-md transition cursor-pointer" onclick="navigateTo('hardware')">
+                                    <div class="text-3xl mb-3">💾</div>
+                                    <h3 class="text-xl font-bold mb-2">Hardware Foundation</h3>
+                                    <p class="text-stone-500 text-sm">Bits, bytes, RAM vs Disk latency, and the physical limits of computing.</p>
+                                </div>
+                                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 hover:shadow-md transition cursor-pointer" onclick="navigateTo('architecture')">
+                                    <div class="text-3xl mb-3">🏗️</div>
+                                    <h3 class="text-xl font-bold mb-2">Architecture</h3>
+                                    <p class="text-stone-500 text-sm">Monoliths, Microservices, Load Balancers, and scaling strategies.</p>
+                                </div>
+                                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 hover:shadow-md transition cursor-pointer" onclick="navigateTo('data')">
+                                    <div class="text-3xl mb-3">🗄️</div>
+                                    <h3 class="text-xl font-bold mb-2">Data & Storage</h3>
+                                    <p class="text-stone-500 text-sm">Databases, Caching, CAP Theorem, and Partitioning.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-orange-50 border border-orange-100 rounded-xl p-6 mt-8">
+                                <h3 class="text-lg font-bold text-orange-800 mb-2">💡 How to use this app</h3>
+                                <p class="text-orange-700">
+                                    Navigate through the sidebar to explore different domains. Use the interactive calculators, toggle charts, and explore the diagrams to build your mental model of large-scale systems.
+                                </p>
+                            </div>
+                        </div>
+                    `
+                },
+                {
+                    id: 'hardware',
+                    title: 'Hardware & Latency',
+                    icon: '💾',
+                    content: `
+                        <div class="max-w-4xl mx-auto space-y-8">
+                            <header class="border-b border-stone-200 pb-6">
+                                <h2 class="text-3xl font-bold font-heading text-stone-800">Hardware & Latency</h2>
+                                <p class="text-stone-600 mt-2">
+                                    Understanding the physical constraints of computing is the first step in system design. Data retrieval speeds vary by orders of magnitude depending on the storage medium.
+                                </p>
+                            </header>
+
+                            <!-- Speed Visualization -->
+                            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                <h3 class="text-xl font-bold mb-4">The Hierarchy of Speed</h3>
+                                <p class="text-sm text-stone-500 mb-6">Comparison of read speeds across different storage mediums. Note the massive leap from Disk to RAM.</p>
+                                
+                                <div class="chart-container">
+                                    <canvas id="latencyChart"></canvas>
+                                </div>
+                                <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                    <div class="p-3 bg-stone-50 rounded-lg">
+                                        <div class="font-bold text-stone-800">HDD</div>
+                                        <div class="text-xs text-stone-500">~100 MB/s</div>
+                                        <div class="text-xs text-orange-600 font-mono">Slowest</div>
+                                    </div>
+                                    <div class="p-3 bg-stone-50 rounded-lg">
+                                        <div class="font-bold text-stone-800">SSD</div>
+                                        <div class="text-xs text-stone-500">~3,000 MB/s</div>
+                                        <div class="text-xs text-orange-600 font-mono">Fast Persistance</div>
+                                    </div>
+                                    <div class="p-3 bg-stone-50 rounded-lg">
+                                        <div class="font-bold text-stone-800">RAM</div>
+                                        <div class="text-xs text-stone-500">~25,000 MB/s</div>
+                                        <div class="text-xs text-orange-600 font-mono">Volatile Speed</div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Concepts Grid -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                    <h3 class="text-lg font-bold mb-2">Bits & Bytes</h3>
+                                    <ul class="space-y-2 text-sm text-stone-600">
+                                        <li class="flex items-center"><span class="w-2 h-2 bg-orange-500 rounded-full mr-2"></span>Bit: 0 or 1 (Smallest unit)</li>
+                                        <li class="flex items-center"><span class="w-2 h-2 bg-orange-500 rounded-full mr-2"></span>Byte: 8 bits</li>
+                                        <li class="flex items-center"><span class="w-2 h-2 bg-orange-500 rounded-full mr-2"></span>KB > MB > GB > TB > PB (x1024 steps)</li>
+                                    </ul>
+                                </div>
+                                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                    <h3 class="text-lg font-bold mb-2">CPU & Cache</h3>
+                                    <div class="flex flex-col space-y-2">
+                                        <div class="bg-orange-100 p-2 rounded text-center text-xs font-bold text-orange-800">L1 Cache (Nanoseconds)</div>
+                                        <div class="bg-orange-50 p-2 rounded text-center text-xs font-bold text-orange-700">L2 Cache</div>
+                                        <div class="bg-stone-100 p-2 rounded text-center text-xs font-bold text-stone-700">L3 Cache (Shared)</div>
+                                        <div class="bg-stone-50 p-2 rounded text-center text-xs text-stone-500">RAM (Main Memory)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `,
+                    init: initHardwareChart
+                },
+                {
+                    id: 'networking',
+                    title: 'Networking & APIs',
+                    icon: '🌐',
+                    content: `
+                        <div class="max-w-4xl mx-auto space-y-8">
+                            <header class="border-b border-stone-200 pb-6">
+                                <h2 class="text-3xl font-bold font-heading text-stone-800">Networking & Protocols</h2>
+                                <p class="text-stone-600 mt-2">
+                                    How data moves between systems. Understanding the trade-offs between reliability (TCP) and speed (UDP) is crucial for real-time applications.
+                                </p>
+                            </header>
+
+                            <!-- Protocol Comparison -->
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                    <h3 class="text-xl font-bold mb-4">TCP vs UDP</h3>
+                                    <div class="chart-container">
+                                        <canvas id="protocolChart"></canvas>
+                                    </div>
+                                    <p class="text-xs text-stone-500 mt-4 text-center">Chart compares relative strengths based on connection type.</p>
+                                </section>
+
+                                <section class="space-y-4">
+                                    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg">
+                                        <h4 class="font-bold text-blue-800">TCP (Transmission Control Protocol)</h4>
+                                        <p class="text-sm text-blue-700 mt-1">Reliable, ordered, error-checked. 3-way handshake. Used for Web (HTTP), Email, File Transfer.</p>
+                                    </div>
+                                    <div class="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-r-lg">
+                                        <h4 class="font-bold text-orange-800">UDP (User Datagram Protocol)</h4>
+                                        <p class="text-sm text-orange-700 mt-1">Fast, connectionless, no guarantee. Fire and forget. Used for Streaming, VoIP, Gaming.</p>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <!-- API Paradigms -->
+                            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                <h3 class="text-xl font-bold mb-6">API Design Paradigms</h3>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div class="border border-stone-200 p-4 rounded-lg hover:bg-stone-50 transition">
+                                        <div class="text-2xl mb-2">🔌 REST</div>
+                                        <p class="text-xs text-stone-500">Resource-based, stateless, standard HTTP verbs. Good for public APIs.</p>
+                                    </div>
+                                    <div class="border border-stone-200 p-4 rounded-lg hover:bg-stone-50 transition">
+                                        <div class="text-2xl mb-2">🕸️ GraphQL</div>
+                                        <p class="text-xs text-stone-500">Client-driven queries. Solves over/under-fetching. Flexible.</p>
+                                    </div>
+                                    <div class="border border-stone-200 p-4 rounded-lg hover:bg-stone-50 transition">
+                                        <div class="text-2xl mb-2">⚡ gRPC</div>
+                                        <p class="text-xs text-stone-500">High performance, binary (Protobuf), HTTP/2. Great for microservices.</p>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    `,
+                    init: initNetworkingChart
+                },
+                {
+                    id: 'architecture',
+                    title: 'System Architecture',
+                    icon: '🏗️',
+                    content: `
+                        <div class="max-w-4xl mx-auto space-y-8">
+                            <header class="border-b border-stone-200 pb-6">
+                                <h2 class="text-3xl font-bold font-heading text-stone-800">System Architecture</h2>
+                                <p class="text-stone-600 mt-2">
+                                    Structuring applications for scale. From Monoliths to Microservices and the components that glue them together.
+                                </p>
+                            </header>
+
+                            <!-- Availability Calculator -->
+                            <section class="bg-stone-800 text-white p-8 rounded-xl shadow-lg">
+                                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                                    <div>
+                                        <h3 class="text-2xl font-bold text-orange-400">The Nines Calculator</h3>
+                                        <p class="text-stone-400 text-sm">Calculate allowable downtime based on SLA.</p>
+                                    </div>
+                                    <div class="mt-4 md:mt-0 bg-stone-700 px-4 py-2 rounded-lg">
+                                        <span class="text-xs text-stone-400 uppercase tracking-widest">Target</span>
+                                        <div class="font-mono text-xl" id="sla-display">99.9%</div>
+                                    </div>
+                                </div>
+                                
+                                <input type="range" min="90" max="99.999" step="0.001" value="99.9" class="w-full h-2 bg-stone-600 rounded-lg appearance-none cursor-pointer mb-8 accent-orange-500" id="sla-slider">
+
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                                    <div class="bg-stone-700 p-3 rounded">
+                                        <div class="text-xs text-stone-400">Daily</div>
+                                        <div class="font-mono font-bold text-orange-300" id="down-day">--</div>
+                                    </div>
+                                    <div class="bg-stone-700 p-3 rounded">
+                                        <div class="text-xs text-stone-400">Weekly</div>
+                                        <div class="font-mono font-bold text-orange-300" id="down-week">--</div>
+                                    </div>
+                                    <div class="bg-stone-700 p-3 rounded">
+                                        <div class="text-xs text-stone-400">Monthly</div>
+                                        <div class="font-mono font-bold text-orange-300" id="down-month">--</div>
+                                    </div>
+                                    <div class="bg-stone-700 p-3 rounded">
+                                        <div class="text-xs text-stone-400">Yearly</div>
+                                        <div class="font-mono font-bold text-orange-300" id="down-year">--</div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Monolith vs Microservices -->
+                            <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="bg-white p-6 rounded-xl border-l-4 border-stone-400 shadow-sm">
+                                    <h3 class="text-lg font-bold mb-2">🗿 Monolith</h3>
+                                    <p class="text-sm text-stone-600 mb-4">Single codebase. Simple deployment. Tight coupling.</p>
+                                    <div class="bg-stone-100 h-32 rounded-lg flex items-center justify-center border border-stone-200">
+                                        <div class="bg-stone-300 w-24 h-24 rounded flex items-center justify-center text-2xl shadow-inner">📦</div>
+                                    </div>
+                                </div>
+                                <div class="bg-white p-6 rounded-xl border-l-4 border-orange-500 shadow-sm">
+                                    <h3 class="text-lg font-bold mb-2">🧩 Microservices</h3>
+                                    <p class="text-sm text-stone-600 mb-4">Distributed services. Independent scaling. Operational complexity.</p>
+                                    <div class="bg-stone-100 h-32 rounded-lg flex items-center justify-center gap-2 border border-stone-200 flex-wrap p-2">
+                                        <div class="bg-orange-200 w-8 h-8 rounded shadow-sm"></div>
+                                        <div class="bg-blue-200 w-8 h-8 rounded shadow-sm"></div>
+                                        <div class="bg-green-200 w-8 h-8 rounded shadow-sm"></div>
+                                        <div class="bg-purple-200 w-8 h-8 rounded shadow-sm"></div>
+                                        <div class="bg-red-200 w-8 h-8 rounded shadow-sm"></div>
+                                    </div>
+                                </div>
+                            </section>
+
+                             <!-- Load Balancing Interactive -->
+                            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                <h3 class="text-xl font-bold mb-4">Load Balancing Strategies</h3>
+                                <div class="flex flex-col md:flex-row gap-4">
+                                    <div class="md:w-1/3 space-y-2">
+                                        <button class="w-full text-left p-3 rounded hover:bg-stone-100 focus:bg-orange-50 focus:text-orange-700 focus:font-bold transition lb-btn active" data-algo="rr">Round Robin</button>
+                                        <button class="w-full text-left p-3 rounded hover:bg-stone-100 focus:bg-orange-50 focus:text-orange-700 focus:font-bold transition lb-btn" data-algo="lc">Least Connections</button>
+                                        <button class="w-full text-left p-3 rounded hover:bg-stone-100 focus:bg-orange-50 focus:text-orange-700 focus:font-bold transition lb-btn" data-algo="ip">IP Hashing</button>
+                                    </div>
+                                    <div class="md:w-2/3 bg-stone-50 p-6 rounded-lg border border-stone-100 flex items-center justify-center min-h-[150px]">
+                                        <p id="lb-description" class="text-stone-700 text-center italic">Select an algorithm to see how it distributes traffic.</p>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    `,
+                    init: initArchitecture
+                },
+                {
+                    id: 'data',
+                    title: 'Data & CAP Theorem',
+                    icon: '🗄️',
+                    content: `
+                        <div class="max-w-4xl mx-auto space-y-8">
+                            <header class="border-b border-stone-200 pb-6">
+                                <h2 class="text-3xl font-bold font-heading text-stone-800">Data, Storage & Consistency</h2>
+                                <p class="text-stone-600 mt-2">
+                                    Managing state in distributed systems involves inevitable trade-offs described by the CAP theorem.
+                                </p>
+                            </header>
+
+                            <!-- CAP Theorem Interactive -->
+                            <section class="bg-white p-8 rounded-xl shadow-sm border border-stone-100 relative overflow-hidden">
+                                <h3 class="text-xl font-bold mb-6 text-center">The CAP Theorem Interactive Explorer</h3>
+                                <p class="text-center text-sm text-stone-500 mb-8">Click the intersections to understand the trade-offs.</p>
+                                
+                                <div class="relative h-[350px] w-full max-w-[400px] mx-auto mb-6">
+                                    <!-- Circles -->
+                                    <div class="cap-circle bg-red-200 text-red-900 border-2 border-red-300" style="top: 0; left: 50%; transform: translateX(-50%);" data-cap="c">Consistency</div>
+                                    <div class="cap-circle bg-blue-200 text-blue-900 border-2 border-blue-300" style="bottom: 0; left: 0;" data-cap="a">Availability</div>
+                                    <div class="cap-circle bg-green-200 text-green-900 border-2 border-green-300" style="bottom: 0; right: 0;" data-cap="p">Partition Tolerance</div>
+                                    
+                                    <!-- Intersections (Click Targets) -->
+                                    <div class="absolute w-16 h-16 bg-transparent cursor-pointer z-20" style="top: 35%; left: 32%;" onclick="showCapInfo('ca')"></div>
+                                    <div class="absolute w-16 h-16 bg-transparent cursor-pointer z-20" style="top: 35%; right: 32%;" onclick="showCapInfo('cp')"></div>
+                                    <div class="absolute w-16 h-16 bg-transparent cursor-pointer z-20" style="bottom: 15%; left: 50%; transform: translateX(-50%);" onclick="showCapInfo('ap')"></div>
+                                </div>
+
+                                <div id="cap-info" class="bg-stone-50 p-4 rounded-lg border border-stone-200 text-center min-h-[100px] flex items-center justify-center">
+                                    <p class="text-stone-600">In a distributed system, network partitions (P) are inevitable. You must choose between Consistency (CP) and Availability (AP).</p>
+                                </div>
+                            </section>
+
+                            <!-- SQL vs NoSQL -->
+                             <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                <h3 class="text-xl font-bold mb-4">Database Strategies</h3>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-sm text-left">
+                                        <thead class="bg-stone-50 text-stone-700 font-bold">
+                                            <tr>
+                                                <th class="p-3">Feature</th>
+                                                <th class="p-3">SQL (Relational)</th>
+                                                <th class="p-3">NoSQL (Non-Relational)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-stone-100">
+                                            <tr>
+                                                <td class="p-3 font-semibold text-stone-600">Structure</td>
+                                                <td class="p-3">Strict Schema (Tables)</td>
+                                                <td class="p-3">Flexible (Documents, Key-Value)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-3 font-semibold text-stone-600">Scaling</td>
+                                                <td class="p-3">Vertical (Scale Up)</td>
+                                                <td class="p-3">Horizontal (Scale Out)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-3 font-semibold text-stone-600">ACID</td>
+                                                <td class="p-3 text-green-600 font-bold">Strong Support</td>
+                                                <td class="p-3 text-stone-500">Eventual Consistency (BASE)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-3 font-semibold text-stone-600">Examples</td>
+                                                <td class="p-3">PostgreSQL, MySQL</td>
+                                                <td class="p-3">MongoDB, Redis, Cassandra</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <!-- Caching Layers -->
+                            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                                <h3 class="text-xl font-bold mb-4">Caching Layers</h3>
+                                <div class="space-y-2">
+                                    <div class="bg-orange-100 p-3 rounded-lg flex justify-between items-center">
+                                        <span class="font-bold text-orange-800">1. Browser Cache</span>
+                                        <span class="text-xs text-orange-600">Local (ms)</span>
+                                    </div>
+                                    <div class="flex justify-center text-stone-300">⬇️</div>
+                                    <div class="bg-orange-50 p-3 rounded-lg flex justify-between items-center ml-4 border-l-4 border-orange-200">
+                                        <span class="font-bold text-orange-800">2. CDN</span>
+                                        <span class="text-xs text-orange-600">Edge (~20-50ms)</span>
+                                    </div>
+                                    <div class="flex justify-center text-stone-300">⬇️</div>
+                                    <div class="bg-white border border-stone-200 p-3 rounded-lg flex justify-between items-center ml-8 border-l-4 border-stone-300">
+                                        <span class="font-bold text-stone-800">3. Server Cache (Redis)</span>
+                                        <span class="text-xs text-stone-500">Internal (<1ms)</span>
+                                    </div>
+                                    <div class="flex justify-center text-stone-300">⬇️</div>
+                                    <div class="bg-stone-800 p-3 rounded-lg flex justify-between items-center ml-12 text-white">
+                                        <span class="font-bold">4. Database</span>
+                                        <span class="text-xs text-stone-400">Disk I/O (Slowest)</span>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    `,
+                    init: () => {}
+                }
+            ]
+        };
+
+        // --- Core Logic ---
+
+        const mainContent = document.getElementById('main-content');
+        const desktopNav = document.getElementById('desktop-nav');
+        const mobileNav = document.getElementById('mobile-nav');
+        let currentModuleId = 'welcome';
+        let charts = {}; // Store chart instances
+
+        function init() {
+            renderNav();
+            navigateTo('welcome');
+            setupMobileMenu();
+        }
+
+        function renderNav() {
+            const navHTML = appData.modules.map(mod => `
+                <button 
+                    onclick="navigateTo('${mod.id}')"
+                    class="nav-item w-full text-left px-6 py-3 text-sm text-stone-600 hover:bg-stone-50 hover:text-orange-600 transition flex items-center gap-3 ${mod.id === currentModuleId ? 'active' : ''}"
+                    data-id="${mod.id}"
+                >
+                    <span>${mod.icon}</span>
+                    <span>${mod.title}</span>
+                </button>
+            `).join('');
+            
+            desktopNav.innerHTML = navHTML;
+            mobileNav.innerHTML = navHTML;
+        }
+
+        function navigateTo(id) {
+            currentModuleId = id;
+            
+            // Update UI State
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                if(btn.dataset.id === id) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // Inject Content
+            const module = appData.modules.find(m => m.id === id);
+            if (module) {
+                // Fade out effect
+                mainContent.style.opacity = '0';
+                setTimeout(() => {
+                    mainContent.innerHTML = module.content;
+                    mainContent.scrollTop = 0;
+                    mainContent.style.opacity = '1';
+                    
+                    // Initialize module specific scripts
+                    if(module.init) module.init();
+                }, 200);
+            }
+            
+            // Close mobile menu if open
+            const mobileMenu = document.getElementById('mobile-menu');
+            const mobileMenuContent = document.getElementById('mobile-menu-content');
+            mobileMenuContent.classList.add('-translate-x-full');
+            setTimeout(() => mobileMenu.classList.add('hidden'), 300);
+        }
+
+        function setupMobileMenu() {
+            const btn = document.getElementById('mobile-menu-btn');
+            const menu = document.getElementById('mobile-menu');
+            const content = document.getElementById('mobile-menu-content');
+            const close = document.getElementById('close-mobile-menu');
+
+            btn.addEventListener('click', () => {
+                menu.classList.remove('hidden');
+                setTimeout(() => content.classList.remove('-translate-x-full'), 10);
+            });
+
+            const closeMenu = () => {
+                content.classList.add('-translate-x-full');
+                setTimeout(() => menu.classList.add('hidden'), 300);
+            };
+
+            close.addEventListener('click', closeMenu);
+            menu.addEventListener('click', (e) => {
+                if(e.target === menu) closeMenu();
+            });
+        }
+
+        // --- Module Specific Initializers ---
+
+        function initHardwareChart() {
+            const ctx = document.getElementById('latencyChart').getContext('2d');
+            
+            // Destroy existing if re-rendering
+            if (charts['latency']) charts['latency'].destroy();
+
+            charts['latency'] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['HDD', 'SSD', 'RAM', 'L1 Cache'],
+                    datasets: [{
+                        label: 'Approx. Read Speed (MB/s) - Logarithmic Scale',
+                        data: [150, 3000, 25000, 100000], // Approx visual representation
+                        backgroundColor: [
+                            '#78716c', // Stone 500
+                            '#f97316', // Orange 500
+                            '#f59e0b', // Amber 500
+                            '#ef4444'  // Red 500
+                        ],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            type: 'logarithmic',
+                            title: { display: true, text: 'Speed (MB/s)' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.y + ' MB/s';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initNetworkingChart() {
+            const ctx = document.getElementById('protocolChart').getContext('2d');
+            if (charts['protocol']) charts['protocol'].destroy();
+
+            charts['protocol'] = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Reliability', 'Speed', 'Ordering', 'Header Size (Small)', 'Handshake Overhead'],
+                    datasets: [{
+                        label: 'TCP',
+                        data: [10, 4, 10, 2, 8],
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)', // Blue
+                        borderColor: 'rgb(59, 130, 246)',
+                        pointBackgroundColor: 'rgb(59, 130, 246)',
+                    }, {
+                        label: 'UDP',
+                        data: [2, 10, 0, 10, 1], // Header size score is high because size is small (better)
+                        fill: true,
+                        backgroundColor: 'rgba(249, 115, 22, 0.2)', // Orange
+                        borderColor: 'rgb(249, 115, 22)',
+                        pointBackgroundColor: 'rgb(249, 115, 22)',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e5e7eb' },
+                            grid: { color: '#e5e7eb' },
+                            pointLabels: { font: { size: 12 } },
+                            min: 0,
+                            max: 10,
+                            ticks: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initArchitecture() {
+            // SLA Calculator Logic
+            const slider = document.getElementById('sla-slider');
+            const display = document.getElementById('sla-display');
+            const dDay = document.getElementById('down-day');
+            const dWeek = document.getElementById('down-week');
+            const dMonth = document.getElementById('down-month');
+            const dYear = document.getElementById('down-year');
+
+            function calculateDowntime(percentage) {
+                const uptime = percentage / 100;
+                const downtimePerYearSec = (365 * 24 * 60 * 60) * (1 - uptime);
+                
+                return {
+                    daily: formatTime(downtimePerYearSec / 365),
+                    weekly: formatTime(downtimePerYearSec / 52),
+                    monthly: formatTime(downtimePerYearSec / 12),
+                    yearly: formatTime(downtimePerYearSec)
+                };
+            }
+
+            function formatTime(seconds) {
+                if (seconds < 60) return seconds.toFixed(2) + 's';
+                if (seconds < 3600) return (seconds / 60).toFixed(2) + 'm';
+                if (seconds < 86400) return (seconds / 3600).toFixed(2) + 'h';
+                return (seconds / 86400).toFixed(2) + 'd';
+            }
+
+            function updateSLA() {
+                const val = parseFloat(slider.value);
+                display.innerText = val + '%';
+                const times = calculateDowntime(val);
+                dDay.innerText = times.daily;
+                dWeek.innerText = times.weekly;
+                dMonth.innerText = times.monthly;
+                dYear.innerText = times.yearly;
+            }
+
+            slider.addEventListener('input', updateSLA);
+            updateSLA(); // Init
+
+            // Load Balancer Logic
+            const btns = document.querySelectorAll('.lb-btn');
+            const desc = document.getElementById('lb-description');
+            const contentMap = {
+                'rr': '<span class="font-bold text-stone-800">Round Robin:</span> Traffic is distributed sequentially (Server A -> B -> C -> A). <br><br>Best for: Servers with equal specification and similar request load.',
+                'lc': '<span class="font-bold text-stone-800">Least Connections:</span> Sends request to the server with fewest active connections. <br><br>Best for: Long sessions or traffic with varying processing times.',
+                'ip': '<span class="font-bold text-stone-800">IP Hashing:</span> Uses client IP to determine server. Ensures a user always connects to the same server (Sticky Session). <br><br>Best for: Apps requiring session persistence.'
+            };
+
+            btns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btns.forEach(b => b.classList.remove('active', 'bg-orange-50', 'text-orange-700', 'font-bold'));
+                    btn.classList.add('active', 'bg-orange-50', 'text-orange-700', 'font-bold');
+                    // Simple fade effect
+                    desc.style.opacity = 0;
+                    setTimeout(() => {
+                        desc.innerHTML = contentMap[btn.dataset.algo];
+                        desc.style.opacity = 1;
+                    }, 200);
+                });
+            });
+            // trigger first click
+            if(btns[0]) btns[0].click();
+        }
+
+        // CAP Theorem Logic (Global scope needed for onclick)
+        window.showCapInfo = function(type) {
+            const infoBox = document.getElementById('cap-info');
+            const data = {
+                'ca': {
+                    title: 'CA (Consistency + Availability)',
+                    text: 'All nodes see same data & are always available. <br><span class="font-bold text-red-600">Impossible in Distributed Systems</span> because Network Partitions (P) are unavoidable. Usually implies a single-node DB.',
+                    color: 'bg-purple-50'
+                },
+                'cp': {
+                    title: 'CP (Consistency + Partition Tolerance)',
+                    text: 'System waits for data sync even if it means blocking some users. <br><span class="font-bold text-stone-800">Example: Banking Systems.</span> Better to deny a transaction than double-spend.',
+                    color: 'bg-red-50'
+                },
+                'ap': {
+                    title: 'AP (Availability + Partition Tolerance)',
+                    text: 'System responds immediately, even if data is slightly stale (Eventual Consistency). <br><span class="font-bold text-stone-800">Example: Social Media Feeds.</span> Better to show an old post than an error page.',
+                    color: 'bg-blue-50'
+                }
+            };
+            
+            const content = data[type];
+            infoBox.innerHTML = `
+                <div>
+                    <h4 class="font-bold text-lg mb-2">${content.title}</h4>
+                    <p class="text-sm text-stone-600">${content.text}</p>
+                </div>
+            `;
+            infoBox.className = `p-4 rounded-lg border border-stone-200 text-center min-h-[100px] flex items-center justify-center transition-colors duration-300 ${content.color}`;
+        };
+
+        // Initialize App
+        init();
+
+    </script>
+</body>
+</html>
